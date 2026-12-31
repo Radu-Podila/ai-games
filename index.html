@@ -2,17 +2,80 @@
 <html lang="ro">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AI Games</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+    <title>Scaunul nebun</title>
     <link rel="icon" href="data:," />
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2430; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #b4d9c0; }
+      body { color: #14202e; font: 600 16px system-ui, sans-serif; user-select: none; touch-action: none; }
       canvas { display: block; }
-      #status { position: fixed; left: 16px; top: 16px; color: #fff; font: 14px system-ui, sans-serif; }
+      [hidden] { display: none !important; }
+      #hud { position: fixed; left: 16px; top: 16px; padding: 12px 16px 14px; border-radius: 10px; background: #14202ed9; color: #fff; pointer-events: none; }
+      #distance { font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+      #energy { width: 180px; height: 12px; margin-top: 4px; border-radius: 6px; background: #ffffff38; overflow: hidden; }
+      #energy-fill { height: 100%; background: #d98a45; transform-origin: left; }
+      #energy-fill.low { background: #ff5046; }
+      #energy.sip { animation: sip 0.35s ease-out; }
+      @keyframes sip { 40% { transform: scale(1.06, 1.7); background: #ffd9a8; } }
+      #surface { position: fixed; top: 20px; right: 20px; padding: 8px 14px; border-radius: 8px; background: #14202e; color: #fff; }
+      #inverted { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 8px; background: #d3202e; color: #fff; font-size: 20px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      @media (max-width: 720px) { #inverted { top: 130px; } }
+      #mirror { position: fixed; top: 16px; left: 50%; width: min(300px, 62vw); height: 130px; transform: translateX(-50%); box-sizing: border-box; border: 4px solid #14202e; border-radius: 10px; pointer-events: none; }
+      #mirror.close { border-color: #ff3b30; }
+      #gap { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; background: #14202ed9; color: #fff; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+      #flash { position: fixed; inset: 0; pointer-events: none; }
+      #flash::before, #flash::after { content: ''; position: absolute; inset: 0; animation: flash 1.1s ease-in-out infinite; }
+      #flash::before { background: linear-gradient(90deg, #ff202075, transparent 28%); }
+      #flash::after { background: linear-gradient(270deg, #2050ff75, transparent 28%); animation-delay: -0.55s; }
+      @keyframes flash { 0%, 100% { opacity: 0.1; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { #flash::before, #flash::after { animation: none; opacity: 0.6; } }
+      .chased #inverted { top: 160px; }
+      @media (max-width: 720px) { #mirror { top: 134px; height: 110px; } .chased #inverted { top: 256px; } .chased #toast { top: 38%; } }
+      #toast { position: fixed; top: 24%; left: 0; right: 0; text-align: center; font-size: 30px; font-weight: 800; opacity: 0; pointer-events: none; }
+      #toast span { display: inline-block; max-width: 86vw; padding: 8px 18px; border-radius: 10px; background: #14202ed9; color: #fff; }
+      #toast.show { animation: toast 1.7s ease-out; }
+      @keyframes toast { 0% { opacity: 0; transform: translateY(12px); } 15%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+      #help { position: fixed; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 14px; pointer-events: none; }
+      #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: 20px; }
+      #over { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: #14202ea6; color: #fff; text-align: center; }
+      #over h1 { margin: 0; font-size: 44px; }
+      #result { font-size: 26px; }
+      button { font: inherit; border: 0; cursor: pointer; }
+      #sound { position: fixed; top: 66px; right: 20px; min-height: 40px; padding: 8px 14px; border-radius: 8px; background: #14202ed9; color: #fff; font-size: 14px; }
+      #sound:hover { background: #14202e; }
+      #sound:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+      #again { margin-top: 12px; padding: 14px 28px; border-radius: 8px; background: #ff8a24; color: #14202e; font-size: 18px; font-weight: 800; }
+      #again:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      #touch-help { display: none; }
+      #stick { position: fixed; bottom: 52px; left: 50%; width: 148px; height: 28px; margin-left: -74px; border-radius: 14px; background: #14202e80; pointer-events: none; }
+      #knob { width: 28px; height: 28px; margin-left: 60px; border-radius: 50%; background: #fff; }
+      @media (pointer: coarse) {
+        #key-help { display: none; }
+        #touch-help { display: inline; }
+        #hud { transform: scale(0.8); transform-origin: top left; }
+        #surface { font-size: 13px; }
+        #toast { font-size: 24px; }
+        #over h1 { font-size: 32px; }
+      }
     </style>
   </head>
   <body>
-    <div id="status" role="status">Se încarcă modelul…</div>
+    <div id="flash" hidden></div>
+    <div id="mirror" hidden><div id="gap"></div></div>
+    <div id="hud"><div id="distance">0 m</div><div id="bonus">Bonus 0</div><div style="margin-top: 12px">Cofeină</div><div id="energy"><div id="energy-fill"></div></div></div>
+    <div id="surface">Parchet</div>
+    <div id="inverted" role="status" hidden></div>
+    <button id="sound" type="button">Sunet: pornit</button>
+    <div id="toast" role="status"></div>
+    <div id="help"><span id="touch-help">Trage cu degetul stânga-dreapta · atinge scurt ca să sari</span><span id="key-help">W / ↑ împinge · A D / ← → rotește · S / ↓ frânează · Space sare · R ia-o de la capăt · M sunetul</span></div>
+    <div id="stick" hidden><div id="knob"></div></div>
+    <div id="over" hidden>
+      <h1 id="over-title">Ai căzut de pe scaun!</h1>
+      <div id="result"></div>
+      <div id="best"></div>
+      <button id="again">Încă o tură</button>
+    </div>
+    <div id="status">Se încarcă…</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
