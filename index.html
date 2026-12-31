@@ -27,7 +27,11 @@
       #flash::after { background: linear-gradient(270deg, #2050ff75, transparent 28%); animation-delay: -0.55s; }
       @keyframes flash { 0%, 100% { opacity: 0.1; } 50% { opacity: 1; } }
       @media (prefers-reduced-motion: reduce) { #flash::before, #flash::after { animation: none; opacity: 0.6; } }
-      @media (max-width: 720px) { #mirror { top: 176px; height: 110px; } .chased #toast { top: 43%; } }
+      @media (max-width: 720px) { #mirror { top: 176px; height: 110px; } .chased #toast { top: 292px; } }
+      #score { position: fixed; left: 0; top: 0; pointer-events: none; }
+      #points { position: absolute; left: 0; bottom: 0; color: #fff; font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; transform: translateX(-50%); transform-origin: 0 100%; -webkit-text-stroke: 6px #14202e; paint-order: stroke fill; }
+      #points.pop { animation: pop 0.35s ease-out; }
+      @keyframes pop { 35% { transform: scale(1.35) translateX(-50%); color: #ffd21f; } }
       #level { margin-top: 8px; font-size: 14px; }
       #next { height: 5px; margin-top: 4px; border-radius: 3px; background: #ffffff33; overflow: hidden; }
       #next-fill { height: 100%; background: #8fd16a; transform: scaleX(0); transform-origin: left; }
@@ -64,7 +68,8 @@
   <body>
     <div id="flash" hidden></div>
     <div id="mirror" hidden><div id="gap"></div></div>
-    <div id="hud"><div id="distance">0 m</div><div id="bonus">0 puncte</div><div id="level">Nivelul 1</div><div id="next"><div id="next-fill"></div></div><div style="margin-top: 12px">Cofeină</div><div id="energy"><div id="energy-fill"></div></div></div>
+    <div id="hud"><div id="distance">0 m</div><div id="level">Nivelul 1</div><div id="next"><div id="next-fill"></div></div><div style="margin-top: 12px">Cofeină</div><div id="energy"><div id="energy-fill"></div></div></div>
+    <div id="score" hidden><span id="points">0</span></div>
     <div id="surface">Parchet</div>
     <button id="sound" type="button">Sunet: pornit</button>
     <div id="toast" role="status"></div>

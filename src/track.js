@@ -34,7 +34,7 @@ export function mulberry32(seed) {
 
 export const COFFEE_SPACING = 12; // metri între cafele
 const MUSHROOM_CHANCE = 0.52; // între două cafele la rând
-const WHITE_CHANCE = 0.4; // restul sunt verzi
+const WHITE_CHANCE = 0.6; // restul sunt verzi
 const PAIR_CHANCE = 0.5; // una verde și una albă, de o parte și de alta
 const TRAPS = { banana: 0.16, cloud: 0.06 }; // șansa pe segment
 const MUSHROOM_START = 35; // primii metri sunt liberi

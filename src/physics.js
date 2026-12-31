@@ -16,12 +16,12 @@ export function drinkCoffee(chair) {
   chair.energy = Math.min(1, chair.energy + COFFEE_ENERGY);
 }
 
-const GROWTH = 0.36; // cât crește la fiecare ciupercă verde, fără limită
+const GROWTH = 0.36; // cât crește la fiecare ciupercă albă, fără limită
 const JUMP_SPEED = 5.7; // cam 1,6 m înălțime
 
-// Cea verde îl crește, cea albă îl aduce la mărimea normală.
-export function eatMushroom(chair, kind = 'green') {
-  if (kind === 'white') {
+// Culorile păcălesc: cea albă îl crește, cea verde îl aduce la mărimea normală.
+export function eatMushroom(chair, kind = 'white') {
+  if (kind === 'green') {
     chair.size = 1;
     return;
   }

@@ -14,7 +14,7 @@ import { World } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  distance: $('distance'), bonus: $('bonus'), level: $('level'), next: $('next-fill'), surface: $('surface'), toast: $('toast'),
+  distance: $('distance'), score: $('score'), points: $('points'), level: $('level'), next: $('next-fill'), surface: $('surface'), toast: $('toast'),
   over: $('over'), result: $('result'), best: $('best'), again: $('again'), status: $('status'),
   energy: $('energy-fill'),
   title: $('over-title'), mirror: $('mirror'), gap: $('gap'), flash: $('flash'),
@@ -246,13 +246,13 @@ function simulate(dt) {
       music.say('ciuperca');
       eatMushroom(chair);
       state.bonus += 15 * times();
-      toast(`Ciupercă verde! Crești! +${15 * times()}`);
-    } else if (hit === 'white mushroom') {
+      toast(`Ciupercă albă! Crești! +${15 * times()}`);
+    } else if (hit === 'green mushroom') {
       music.say('ciuperca');
       const shrank = chair.size > 1;
-      eatMushroom(chair, 'white');
+      eatMushroom(chair, 'green');
       state.bonus += 15 * times();
-      toast(`Ciupercă albă! ${shrank ? 'Ești iar normal' : 'Ești deja normal'}! +${15 * times()}`);
+      toast(`Ciupercă verde! ${shrank ? 'Ești iar normal' : 'Ești deja normal'}! +${15 * times()}`);
     } else if (hit === 'banana') {
       slipOnBanana(chair);
       toast('Banană! Te învârți!');
@@ -434,6 +434,31 @@ function moveCamera(dt) {
   sun.position.set(view.x + 10, view.y + 24, view.z - 8);
 }
 
+// Punctajul plutește deasupra capului și crește cu fiecare nivel.
+const overHead = new THREE.Vector3();
+let shownBonus = 0;
+
+function updateScore() {
+  ui.score.hidden = state.intro || state.over;
+  if (state.bonus > shownBonus) {
+    ui.points.classList.remove('pop');
+    void ui.points.offsetWidth;
+    ui.points.classList.add('pop');
+  }
+  shownBonus = state.bonus;
+  if (ui.score.hidden) return;
+  camera.updateMatrixWorld();
+  overHead.set(0, 1.6 * size, 0).applyQuaternion(model.quaternion).add(model.position).project(camera);
+  // Nu urcă peste mesaje, oricât de uriaș e scaunul.
+  const phone = innerWidth <= 720;
+  const top = phone && !ui.mirror.hidden ? 400 : innerHeight * 0.38;
+  const x = Math.min(Math.max((overHead.x + 1) / 2, 0.15), 0.85) * innerWidth;
+  const y = Math.min(Math.max(((1 - overHead.y) / 2) * innerHeight, top), innerHeight - 20);
+  ui.score.style.transform = `translate(${x}px, ${y}px)`;
+  ui.points.style.fontSize = `${(phone ? 24 : 32) + Math.min(state.level - 1, 6) * (phone ? 2 : 4)}px`;
+  ui.points.textContent = totalScore();
+}
+
 function updateHud() {
   const slipped = !chase.active && Boolean(police.leaving?.slipped); // îl mai vezi cum cade
   const chased = (chase.active || slipped) && !state.over;
@@ -447,7 +472,6 @@ function updateHud() {
   ui.stick.hidden = !finger.active || state.over;
   if (finger.active) ui.knob.style.transform = `translateX(${-finger.steer * 60}px)`;
   ui.distance.textContent = `${Math.floor(state.far)} m`;
-  ui.bonus.textContent = `${totalScore()} puncte`;
   ui.level.textContent = `Nivelul ${state.level} · puncte ×${times()}`;
   ui.next.style.transform = `scaleX(${(state.far % LEVEL_LENGTH) / LEVEL_LENGTH})`;
   const snowy = chair.surface === 'iarba' && SEASONS[season].name === 'Iarna';
@@ -480,6 +504,7 @@ function frame(now) {
   weather.update(dt, time, view.z, firstSeason, camera);
   police.update(dt, time, chase, chair, track);
   updateHud();
+  updateScore();
   renderer.render(scene, camera);
   if (!ui.mirror.hidden) police.renderMirror(renderer, scene, view, size, ui.mirror.getBoundingClientRect());
 }

@@ -125,6 +125,74 @@ function spikeRow(length) {
   return mergeGeometries(parts);
 }
 
+// Paharul de carton: alb, cu panou albastru, desenat de două ori de jur împrejur.
+function cupTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 400;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 1024, 400);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const x of [0, 512]) {
+    g.save();
+    g.beginPath();
+    g.rect(x, 0, 512, 400);
+    g.clip();
+    g.fillStyle = '#9aa3ad';
+    g.font = '18px sans-serif';
+    g.fillText('espress yourself  -  espress yourself  -  espress yourself', x + 256, 36, 500);
+    g.fillStyle = g.strokeStyle = '#17498f';
+    g.fillRect(x + 156, 150, 200, 250);
+    // Bucăți din literele mari, tăiate de marginea desenului.
+    g.lineWidth = 34;
+    g.beginPath();
+    g.arc(x + 20, 145, 62, -Math.PI / 2, Math.PI / 2);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(x + 400, 400);
+    g.quadraticCurveTo(x + 440, 330, x + 470, 250);
+    g.lineTo(x + 512, 250);
+    g.lineTo(x + 512, 400);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.font = '900 46px "Arial Black", sans-serif';
+    g.fillText('LAVAZZA', x + 256, 190, 182);
+    g.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+// Spuma văzută de sus: maro pe margine, cremă deschisă la mijloc.
+const foamTexture = () => canvasTexture(128, (g, n) => {
+  g.fillStyle = '#c58a4e';
+  g.fillRect(0, 0, n, n);
+  const cream = g.createRadialGradient(n * 0.44, n * 0.5, n * 0.05, n / 2, n / 2, n * 0.46);
+  cream.addColorStop(0, '#fff4df');
+  cream.addColorStop(0.55, '#f0d3a4');
+  cream.addColorStop(1, '#c58a4e');
+  g.fillStyle = cream;
+  g.fillRect(0, 0, n, n);
+});
+
+// Discul de spumă, puțin bombat peste buza paharului.
+function foamDome() {
+  const dome = new THREE.SphereGeometry(0.192, 28, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.24, 1);
+  const { position, uv } = dome.attributes;
+  for (let i = 0; i < position.count; i++) uv.setXY(i, 0.5 + position.getX(i) / 0.4, 0.5 + position.getZ(i) / 0.4);
+  return dome;
+}
+
+// Luminează puțin singur, ca paharul să se vadă bine și la umbră.
+const paperMaterial = (map) => new THREE.MeshStandardMaterial({
+  map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.22, roughness: 0.6,
+});
+
 const puffTexture = () => canvasTexture(64, (g, n) => {
   const shade = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
   shade.addColorStop(0, '#ffffffff');
@@ -190,11 +258,12 @@ export class World {
       green: new THREE.MeshStandardMaterial({ color: 0x18c93a, emissive: 0x0a5a18, roughness: 0.35, side: THREE.DoubleSide }),
       pale: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x4a4a55, roughness: 0.35, side: THREE.DoubleSide }),
       blue: new THREE.MeshStandardMaterial({ color: 0x3d63d8, emissive: 0x0c1a50, roughness: 0.4 }),
-      cup: new THREE.CylinderGeometry(0.2, 0.15, 0.42, 20),
-      sleeve: new THREE.CylinderGeometry(0.19, 0.17, 0.17, 20),
-      lid: new THREE.CylinderGeometry(0.18, 0.215, 0.07, 20),
+      cup: new THREE.CylinderGeometry(0.2, 0.14, 0.5, 32, 1, true),
+      cupRim: new THREE.TorusGeometry(0.2, 0.011, 8, 32).rotateX(Math.PI / 2),
+      foam: foamDome(),
+      paper: paperMaterial(cupTexture()),
+      crema: paperMaterial(foamTexture()),
       white: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x554433 }),
-      brown: new THREE.MeshStandardMaterial({ color: 0x8a4f25, emissive: 0x2a1505 }),
     };
     return World.shared;
   }
@@ -338,9 +407,11 @@ export class World {
     let mesh;
     if (data.type === 'coffee') {
       mesh = new THREE.Group();
-      const lid = new THREE.Mesh(A.lid, A.brown);
-      lid.position.y = 0.24;
-      mesh.add(new THREE.Mesh(A.cup, A.white), new THREE.Mesh(A.sleeve, A.brown), lid);
+      const rim = new THREE.Mesh(A.cupRim, A.white);
+      const foam = new THREE.Mesh(A.foam, A.crema);
+      rim.position.y = 0.25;
+      foam.position.y = 0.245;
+      mesh.add(new THREE.Mesh(A.cup, A.paper), rim, foam);
       mesh.scale.setScalar(1.4);
       mesh.position.set(x, y + 0.75, data.z);
     } else if (data.type === 'mushroom') {
@@ -421,7 +492,7 @@ export class World {
           if (item.type === 'banana' && chair.y - p.y > 0.25) continue; // ai sărit peste ea
           if (Math.hypot(p.x - chair.x, p.z - chair.z) < reach && Math.abs(p.y - chair.y - 0.6 * chair.size) < 1.2 * chair.size) {
             item.active = false;
-            hits.push(item.kind === 'white' ? 'white mushroom' : item.type);
+            hits.push(item.kind === 'green' ? 'green mushroom' : item.type);
             if (item.type === 'coffee' || item.type === 'mushroom') item.mesh.visible = false;
             else if (item.type !== 'cloud') item.velocity = new THREE.Vector3(chair.vx * 1.2, 5, chair.vz * 1.2);
           }

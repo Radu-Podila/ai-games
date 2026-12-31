@@ -91,7 +91,7 @@ test('la viteză mică virajul este fin și scaunul merge încotro e întors', (
   }
 });
 
-test('ciupercile verzi cresc scaunul și lasă comenzile normale', () => {
+test('ciupercile albe cresc scaunul și lasă comenzile normale', () => {
   const track = new Track(1);
   const chair = createChair(track);
   const keys = new Set(['up', 'left']);
@@ -108,11 +108,11 @@ test('ciupercile verzi cresc scaunul și lasă comenzile normale', () => {
   assert.ok(chair.size > 8); // crește fără limită
 });
 
-test('ciuperca albă te aduce la mărimea normală', () => {
+test('ciuperca verde te aduce la mărimea normală', () => {
   const chair = createChair(new Track(1));
   for (let i = 0; i < 9; i++) eatMushroom(chair);
   for (let i = 0; i < 3; i++) {
-    eatMushroom(chair, 'white');
+    eatMushroom(chair, 'green');
     assert.equal(chair.size, 1);
   }
 });
@@ -143,7 +143,7 @@ test('ciupercile sunt dese, dar rămâne loc de trecere', () => {
   }
   const perKilometre = count / 20;
   console.log('ciuperci pe km:', perKilometre, kinds);
-  assert.ok(kinds.white > 0.3 * count && kinds.green > 0.4 * count);
+  assert.ok(kinds.white > 0.4 * count && kinds.green > 0.3 * count);
   assert.ok(perKilometre > 48 && perKilometre < 75, `${perKilometre} pe km`);
 });
 
