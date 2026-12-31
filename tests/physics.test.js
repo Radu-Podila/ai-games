@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createChair, drinkCoffee, eatMushroom, hitSpikes, readControls, slipAngle, slipOnBanana, stepChair, STEP } from '../src/physics.js';
 import { Chase, CHASE_SECONDS } from '../src/chase.js';
 import { danger, hazardChance, multiplierAt, spikeReach, tempo } from '../src/difficulty.js';
-import { fingerSteer } from '../src/controls.js';
+import { Finger, fingerSteer, MAX_STEER } from '../src/controls.js';
 import { SEASON_LENGTH, seasonAt } from '../src/seasons.js';
 import { stretch } from '../src/voicefx.js';
 import { mulberry32, SURFACES, Track } from '../src/track.js';
@@ -465,13 +465,64 @@ test('cafelele sunt dese pe tot traseul', () => {
 test('fiecare milimetru al degetului schimbă virajul', () => {
   assert.equal(Math.abs(fingerSteer(0)), 0);
   let last = 0;
-  for (let px = 1; px <= 80; px++) {
+  for (let px = 1; px <= 48; px++) {
     const right = fingerSteer(px);
     assert.ok(right < last, `${px}px`);
     assert.equal(fingerSteer(-px), -right);
     last = right;
   }
-  assert.equal(last, -1);
+  assert.equal(last, -MAX_STEER);
+});
+
+function touch() {
+  let jumps = 0;
+  const finger = new Finger({ addEventListener() {} }, () => jumps++);
+  return { finger, jumps: () => jumps };
+}
+
+test('la întoarcerea degetului virajul se schimbă în 60 px', () => {
+  const { finger } = touch();
+  finger.down(1, 200, 500, 0);
+  finger.move(1, 350, 500, 100);
+  assert.equal(finger.steer, -MAX_STEER);
+  finger.move(1, 290, 500, 130);
+  assert.ok(finger.steer > 0.2, `${finger.steer}`);
+});
+
+test('sare cu atingere, cu gest în sus în viraj și cu al doilea deget', () => {
+  const tap = touch();
+  tap.finger.down(1, 200, 500, 0);
+  tap.finger.up(1, 204, 503, 90);
+  assert.equal(tap.jumps(), 1);
+
+  const { finger, jumps } = touch();
+  finger.down(1, 200, 500, 0);
+  finger.move(1, 240, 500, 400);
+  finger.move(1, 242, 485, 2000);
+  finger.move(1, 243, 465, 2016);
+  finger.move(1, 243, 440, 2032);
+  assert.equal(jumps(), 1);
+  assert.ok(finger.steer < -0.5); // virajul continuă
+  finger.move(1, 243, 440, 2300);
+  finger.move(1, 243, 440, 2500);
+  finger.move(1, 243, 400, 2520);
+  assert.equal(jumps(), 2);
+
+  finger.down(2, 80, 600, 2600);
+  assert.equal(jumps(), 3);
+  finger.up(1, 243, 400, 2700); // al doilea deget preia virajul
+  finger.move(2, 40, 600, 2750);
+  assert.ok(finger.active && finger.steer > 0.5);
+  finger.up(2, 40, 600, 2760);
+  assert.ok(!finger.active && finger.steer === 0);
+  assert.equal(jumps(), 3);
+});
+
+test('mișcarea lentă în sus nu sare', () => {
+  const { finger, jumps } = touch();
+  finger.down(1, 200, 500, 0);
+  for (let i = 1; i <= 60; i++) finger.move(1, 200, 500 - i * 2, i * 16);
+  assert.equal(jumps(), 0);
 });
 
 test('cu degetul accelerează singur, și după o ciupercă', () => {

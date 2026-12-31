@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Chase } from './chase.js';
 import { LEVEL_LENGTH, levelAt, multiplierAt } from './difficulty.js';
-import { Finger } from './controls.js';
+import { Finger, MAX_STEER } from './controls.js';
 import { Music } from './music.js';
 import { createChair, drinkCoffee, eatMushroom, GIANT, hitSpikes, readControls, slipAngle, slipOnBanana, stepChair, STEP, tiredness } from './physics.js';
 import { Police } from './police.js';
@@ -21,8 +21,11 @@ const ui = {
   sound: $('sound'), stick: $('stick'), knob: $('knob'),
 };
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// Pe telefon fluiditatea contează mai mult decât rezoluția: fiecare cadru pierdut întârzie comanda.
+const phone = matchMedia('(pointer: coarse)').matches;
+let pixelRatio = Math.min(window.devicePixelRatio, phone ? 1.75 : 2);
+renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
@@ -37,7 +40,7 @@ const hemisphere = new THREE.HemisphereLight(0xffffff, 0xffffff, 2.3);
 scene.add(hemisphere);
 const sun = new THREE.DirectionalLight(0xfff1d6, 3.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(phone ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 });
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
@@ -450,12 +453,12 @@ function updateScore() {
   camera.updateMatrixWorld();
   overHead.set(0, 1.6 * size, 0).applyQuaternion(model.quaternion).add(model.position).project(camera);
   // Nu urcă peste mesaje, oricât de uriaș e scaunul.
-  const phone = innerWidth <= 720;
-  const top = phone && !ui.mirror.hidden ? 400 : innerHeight * 0.38;
+  const narrow = innerWidth <= 720;
+  const top = narrow && !ui.mirror.hidden ? 400 : innerHeight * 0.38;
   const x = Math.min(Math.max((overHead.x + 1) / 2, 0.15), 0.85) * innerWidth;
   const y = Math.min(Math.max(((1 - overHead.y) / 2) * innerHeight, top), innerHeight - 20);
   ui.score.style.transform = `translate(${x}px, ${y}px)`;
-  ui.points.style.fontSize = `${(phone ? 24 : 32) + Math.min(state.level - 1, 6) * (phone ? 2 : 4)}px`;
+  ui.points.style.fontSize = `${(narrow ? 24 : 32) + Math.min(state.level - 1, 6) * (narrow ? 2 : 4)}px`;
   ui.points.textContent = totalScore();
 }
 
@@ -470,7 +473,7 @@ function updateHud() {
     ui.mirror.classList.toggle('close', !slipped && chase.gap < 6);
   }
   ui.stick.hidden = !finger.active || state.over;
-  if (finger.active) ui.knob.style.transform = `translateX(${-finger.steer * 60}px)`;
+  if (finger.active) ui.knob.style.transform = `translateX(${(-finger.steer / MAX_STEER) * 60}px)`;
   ui.distance.textContent = `${Math.floor(state.far)} m`;
   ui.level.textContent = `Nivelul ${state.level} · puncte ×${times()}`;
   ui.next.style.transform = `scaleX(${(state.far % LEVEL_LENGTH) / LEVEL_LENGTH})`;
@@ -483,8 +486,24 @@ function updateHud() {
   ui.energy.classList.toggle('low', chair.energy < 0.25);
 }
 
+// Dacă telefonul nu ține pasul, scade rezoluția treptat până merge fluid.
+let slowTime = 0;
+let slowFrames = 0;
+function keepSmooth(seconds) {
+  if (!phone || pixelRatio <= 1 || seconds > 0.25) return; // pauză, nu cadru lent
+  slowTime += seconds;
+  slowFrames++;
+  if (slowTime < 1) return;
+  if (slowFrames / slowTime < 50) {
+    pixelRatio = Math.max(1, pixelRatio - 0.25);
+    renderer.setPixelRatio(pixelRatio);
+  }
+  slowTime = slowFrames = 0;
+}
+
 let previous = performance.now();
 function frame(now) {
+  keepSmooth((now - previous) / 1000);
   const real = Math.min(Math.max((now - previous) / 1000, 0), 0.05);
   previous = now;
   if (!state.over) state.slow = Math.max(0, state.slow - real);
