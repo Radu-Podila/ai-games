@@ -129,6 +129,10 @@ export class Music {
     }
   }
 
+  hasVoice(id) {
+    return this.#voices.has(id);
+  }
+
   // Replicile importante o întrerup pe cea dinainte; celelalte așteaptă să fie liniște.
   say(id, important = false) {
     const clips = this.#voices.get(id);

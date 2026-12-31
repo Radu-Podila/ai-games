@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { spikeReach } from './difficulty.js';
 import { plantSegment, preparePlants } from './plants.js';
 import { seasonAt } from './seasons.js';
 import { mulberry32 } from './track.js';
@@ -110,6 +111,20 @@ function bananaPeel() {
   return mergeGeometries(parts).scale(1.35, 1.1, 1.35);
 }
 
+// Un rând de țepi pe o bârnă: vârfuri spre jucător, în sus și unul mare în capăt.
+function spikeRow(length) {
+  const parts = [];
+  const cone = (radius, height) => new THREE.ConeGeometry(radius, height, 8).translate(0, height / 2, 0);
+  const count = Math.floor(length / 0.34);
+  for (let i = 0; i < count; i++) {
+    const x = -0.17 - i * 0.34;
+    parts.push(cone(0.09, 0.42).rotateX(-Math.PI / 2).translate(x, 0.42, -0.1));
+    parts.push(cone(0.09, 0.4).translate(x, 0.5, 0));
+  }
+  parts.push(cone(0.15, 0.5).rotateZ(-Math.PI / 2).translate(0, 0.42, 0));
+  return mergeGeometries(parts);
+}
+
 const puffTexture = () => canvasTexture(64, (g, n) => {
   const shade = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
   shade.addColorStop(0, '#ffffffff');
@@ -161,13 +176,20 @@ export class World {
           g.fillRect(n * 0.42, 0, n * 0.16, n);
         }),
       }),
+      steel: new THREE.MeshStandardMaterial({ color: 0xdfe6ec, metalness: 0.55, roughness: 0.3, emissive: 0x20262c }),
+      warning: new THREE.MeshStandardMaterial({ color: 0xc4261d, emissive: 0x3a0603, roughness: 0.6 }),
+      strip: new THREE.MeshBasicMaterial({ color: 0xc4261d, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      pit: new THREE.MeshBasicMaterial({ color: 0x050407, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+      rim: new THREE.MeshStandardMaterial({ color: 0xffb52e, emissive: 0x4a2c00, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
       peel: bananaPeel(),
       yellow: new THREE.MeshStandardMaterial({ color: 0xffd21f, emissive: 0x5a4200, roughness: 0.5 }),
       puff: new THREE.SpriteMaterial({ map: puffTexture(), color: 0x5fd035, transparent: true, opacity: 0.6, depthWrite: false }),
       stem: new THREE.CylinderGeometry(0.13, 0.2, 0.55, 16),
       cap: new THREE.SphereGeometry(0.46, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
       dot: new THREE.SphereGeometry(0.085, 12, 8),
-      red: new THREE.MeshStandardMaterial({ color: 0xe01f2d, emissive: 0x5a0508, roughness: 0.35, side: THREE.DoubleSide }),
+      green: new THREE.MeshStandardMaterial({ color: 0x18c93a, emissive: 0x0a5a18, roughness: 0.35, side: THREE.DoubleSide }),
+      pale: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x4a4a55, roughness: 0.35, side: THREE.DoubleSide }),
+      blue: new THREE.MeshStandardMaterial({ color: 0x3d63d8, emissive: 0x0c1a50, roughness: 0.4 }),
       cup: new THREE.CylinderGeometry(0.2, 0.15, 0.42, 20),
       sleeve: new THREE.CylinderGeometry(0.19, 0.17, 0.17, 20),
       lid: new THREE.CylinderGeometry(0.18, 0.215, 0.07, 20),
@@ -230,12 +252,86 @@ export class World {
 
     plantSegment(group, track, segment, r, season);
 
-    const items = segment.items.map((data) => this.buildItem(data, group));
+    const own = [geometry, sides];
+    const items = segment.items.map((data) => this.buildItem(data, group, own));
     this.scene.add(group);
-    this.chunks.set(segment.index, { group, items, own: [geometry, sides], segment });
+    this.chunks.set(segment.index, { group, items, own, segment });
   }
 
-  buildItem(data, group) {
+  // Pată care urmează forma drumului: un poligon între două contururi.
+  patchOnRoad(points, material, own) {
+    const positions = points.flatMap(([x, z]) => [x, this.track.height(x, z) + 0.012, z]);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.computeVertexNormals();
+    own.push(geometry);
+    return new THREE.Mesh(geometry, material);
+  }
+
+  buildHole(data, own) {
+    const A = World.assets();
+    const cx = this.track.centerX(data.z) + data.side;
+    const ring = (radius, i) => {
+      const a = (i / 28) * Math.PI * 2;
+      const wobble = radius * (1 + 0.06 * Math.sin(a * 5 + data.z));
+      return [cx + Math.cos(a) * wobble, data.z - Math.sin(a) * wobble];
+    };
+    const inner = [];
+    const outer = [];
+    for (let i = 0; i < 28; i++) {
+      for (const [list, radius] of [[inner, data.radius], [outer, data.radius + 0.16]]) {
+        // Inele concentrice, ca pata să stea lipită și pe denivelări.
+        for (let k = 0; k < 4; k++) {
+          const [p, q] = [(radius * k) / 4, (radius * (k + 1)) / 4];
+          list.push(ring(q, i), ring(q, i + 1), ring(p, i), ring(p, i), ring(q, i + 1), ring(p, i + 1));
+        }
+      }
+    }
+    const mesh = new THREE.Group();
+    mesh.add(this.patchOnRoad(outer, A.rim, own), this.patchOnRoad(inner, A.pit, own));
+    return mesh;
+  }
+
+  buildSpikes(data, own) {
+    const A = World.assets();
+    const { track } = this;
+    const { z, side, length } = data;
+    const edge = track.centerX(z) + side * track.halfWidth(z);
+    const y = track.height(edge, z);
+    const mesh = new THREE.Group();
+    // Grupul privește spre interiorul drumului: axa x intră pe drum.
+    const rail = new THREE.Group();
+    rail.position.set(edge, y, z);
+    if (side > 0) rail.scale.x = -1;
+    rail.rotation.z = Math.atan2(track.height(edge - side * length, z) - y, length) * -side;
+    const slider = new THREE.Group();
+    const row = spikeRow(length + 0.3);
+    own.push(row);
+    const beam = new THREE.Mesh(A.unitBox, A.warning);
+    beam.scale.set(length + 0.6, 0.2, 0.2);
+    beam.position.set(-(length + 0.6) / 2, 0.42, 0);
+    slider.add(beam, new THREE.Mesh(row, A.steel));
+    const post = new THREE.Mesh(A.unitBox, A.warning);
+    post.scale.set(0.35, 1.1, 0.5);
+    post.position.set(-0.3, 0.35, 0);
+    rail.add(slider, post);
+    // Dunga roșie arată până unde ajung.
+    const strip = [];
+    for (let i = 0; i < 6; i++) {
+      const [a, b] = [edge - side * (length * i) / 6, edge - side * (length * (i + 1)) / 6].sort((p, q) => p - q);
+      strip.push([a, z - 0.45], [a, z + 0.45], [b, z - 0.45], [b, z - 0.45], [a, z + 0.45], [b, z + 0.45]);
+    }
+    mesh.add(rail, this.patchOnRoad(strip, A.strip, own));
+    return { mesh, slider, edge, y };
+  }
+
+  buildItem(data, group, own = []) {
+    if (data.type === 'hole' || data.type === 'spikes') {
+      const built = data.type === 'hole' ? { mesh: this.buildHole(data, own) } : this.buildSpikes(data, own);
+      built.slider?.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      group.add(built.mesh);
+      return { type: data.type, data, ...built, active: true, velocity: null };
+    }
     const A = World.assets();
     const x = this.track.centerX(data.z) + data.side;
     const y = this.track.height(x, data.z);
@@ -251,11 +347,11 @@ export class World {
       mesh = new THREE.Group();
       const stem = new THREE.Mesh(A.stem, A.white);
       stem.position.y = 0.27;
-      const cap = new THREE.Mesh(A.cap, A.red);
+      const cap = new THREE.Mesh(A.cap, data.kind === 'white' ? A.pale : A.green);
       cap.position.y = 0.47;
       mesh.add(stem, cap);
       for (const [polar, turn] of [[0.05, 0], [0.75, 0.3], [0.75, 1.6], [0.75, 2.9], [0.75, 4.2], [0.75, 5.4], [1.3, 1], [1.3, 2.2], [1.3, 3.5], [1.3, 4.8], [1.3, 6]]) {
-        const dot = new THREE.Mesh(A.dot, A.white);
+        const dot = new THREE.Mesh(A.dot, data.kind === 'white' ? A.blue : A.white);
         dot.position.setFromSphericalCoords(0.44, polar, turn).add(cap.position);
         mesh.add(dot);
       }
@@ -281,7 +377,7 @@ export class World {
     }
     mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     group.add(mesh);
-    return { type: data.type, mesh, baseY: mesh.position.y, active: true, velocity: null };
+    return { type: data.type, kind: data.kind, mesh, baseY: mesh.position.y, active: true, velocity: null };
   }
 
   // Generează în față, șterge în spate, animă obiectele și întoarce ce a atins scaunul.
@@ -296,6 +392,18 @@ export class World {
         continue;
       }
       for (const item of chunk.items) {
+        if (item.type === 'hole') continue; // căderea e în fizică
+        if (item.type === 'spikes') {
+          const out = spikeReach(item.data, time);
+          item.slider.position.x = out;
+          const inside = Math.abs(item.edge - chair.x); // cât de departe e scaunul de marginea cu țepi
+          const near = Math.abs(item.data.z - chair.z) < 0.35 + 0.25 * chair.size;
+          if (item.active && !chair.trapped && near && out > 0.2 && inside < out + 0.25 * chair.size && chair.y - item.y < 0.75) {
+            item.active = false; // înțeapă o singură dată
+            hits.push('spikes');
+          }
+          continue;
+        }
         const p = item.mesh.position;
         if (item.velocity) {
           item.velocity.y -= 9.8 * dt;
@@ -313,7 +421,7 @@ export class World {
           if (item.type === 'banana' && chair.y - p.y > 0.25) continue; // ai sărit peste ea
           if (Math.hypot(p.x - chair.x, p.z - chair.z) < reach && Math.abs(p.y - chair.y - 0.6 * chair.size) < 1.2 * chair.size) {
             item.active = false;
-            hits.push(item.type);
+            hits.push(item.kind === 'white' ? 'white mushroom' : item.type);
             if (item.type === 'coffee' || item.type === 'mushroom') item.mesh.visible = false;
             else if (item.type !== 'cloud') item.velocity = new THREE.Vector3(chair.vx * 1.2, 5, chair.vz * 1.2);
           }

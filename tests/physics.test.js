@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createChair, drinkCoffee, eatMushroom, MAX_SIZE, readControls, slipAngle, slipOnBanana, stepChair, STEP } from '../src/physics.js';
+import { createChair, drinkCoffee, eatMushroom, hitSpikes, readControls, slipAngle, slipOnBanana, stepChair, STEP } from '../src/physics.js';
 import { Chase, CHASE_SECONDS } from '../src/chase.js';
+import { danger, hazardChance, multiplierAt, spikeReach, tempo } from '../src/difficulty.js';
 import { fingerSteer } from '../src/controls.js';
 import { SEASON_LENGTH, seasonAt } from '../src/seasons.js';
 import { stretch } from '../src/voicefx.js';
@@ -11,7 +12,7 @@ const idle = { push: 0, turn: 0, brake: false, jump: false };
 
 // Un jucător simplu, care ține mijlocul traseului.
 function drive(seed, seconds, energy = 1) {
-  const track = new Track(seed);
+  const track = new Track(seed, { hazards: false });
   const chair = createChair(track);
   const seen = new Set();
   for (let i = 0; i < seconds / STEP && !chair.fallen; i++) {
@@ -108,21 +109,61 @@ test('ciupercile cresc scaunul treptat și inversează temporar comenzile', () =
   assert.equal(chair.inverted, 0);
   assert.equal(readControls(keys, chair, false).turn, 1);
   for (let i = 0; i < 20; i++) eatMushroom(chair);
-  assert.equal(chair.size, MAX_SIZE);
+  assert.ok(chair.size > 8); // crește fără limită
+});
+
+test('ciuperca albă te aduce la mărimea normală, fără să inverseze comenzile', () => {
+  const chair = createChair(new Track(1));
+  for (let i = 0; i < 9; i++) eatMushroom(chair);
+  chair.inverted = 0;
+  for (let i = 0; i < 3; i++) {
+    eatMushroom(chair, 'white');
+    assert.equal(chair.size, 1);
+  }
+  assert.equal(chair.inverted, 0);
+});
+
+test('săritura urcă peste un metru și jumătate', () => {
+  const track = new Track(1);
+  const chair = createChair(track);
+  let top = 0;
+  stepChair(chair, track, { ...idle, jump: true });
+  while (!chair.grounded) {
+    stepChair(chair, track, idle);
+    top = Math.max(top, chair.y - track.height(chair.x, chair.z));
+  }
+  assert.ok(top > 1.5 && top < 1.8, `${top}`);
 });
 
 test('ciupercile sunt dese, dar rămâne loc de trecere', () => {
   let count = 0;
+  const kinds = { white: 0, green: 0 };
   for (let seed = 1; seed <= 20; seed++) {
     const track = new Track(seed);
     track.segmentAt(1000);
     const mushrooms = track.segments.flatMap((s) => s.items).filter((i) => i.type === 'mushroom');
     count += mushrooms.length;
+    for (const m of mushrooms) kinds[m.kind]++;
+    for (const m of mushrooms) assert.ok(wayAround(track, mushrooms.filter((o) => o.z === m.z), 0.95, 0) !== undefined, `fără loc la ${m.z}`);
     for (const m of mushrooms) assert.ok(track.halfWidth(m.z) + Math.abs(m.side) - 0.95 > 1, `fără loc la ${m.z}`);
   }
   const perKilometre = count / 20;
-  assert.ok(perKilometre > 28 && perKilometre < 48, `${perKilometre} pe km`);
+  console.log('ciuperci pe km:', perKilometre, kinds);
+  assert.ok(kinds.white > 0.3 * count && kinds.green > 0.4 * count);
+  assert.ok(perKilometre > 48 && perKilometre < 75, `${perKilometre} pe km`);
 });
+
+// Cel mai apropiat loc liber pe lângă capcanele aflate la aceeași distanță.
+function wayAround(track, group, reach, from) {
+  const center = track.centerX(group[0].z);
+  const room = track.halfWidth(group[0].z) - 0.4;
+  const at = (m) => center + m.side;
+  const wide = (m) => (m.radius ?? reach) + 0.3;
+  const cost = (x) => Math.abs(x - from) + Math.abs(x - center); // aproape, dar nu lipit de margine
+  return group.flatMap((m) => [at(m) - wide(m), at(m) + wide(m)])
+    .filter((x) => Math.abs(x - center) < room && group.every((m) => Math.abs(x - at(m)) > wide(m) - 0.15))
+    .sort((a, b) => cost(a) - cost(b))[0];
+}
 
 // Joacă cu energia reală; dacă `collect`, conduce din cafea în cafea.
 // Cu `dodge` ocolește ciupercile; `hits` numără câte a lovit, `met` câte a întâlnit.
@@ -130,7 +171,7 @@ function play(seed, seconds, collect, dodge = false, size = 1) {
   const hits = new Set();
   const chase = new Chase(mulberry32(seed));
   const results = [];
-  const track = new Track(seed);
+  const track = new Track(seed, { hazards: false });
   const chair = createChair(track);
   const taken = new Set();
   for (let i = 0; i < seconds / STEP && !chair.fallen; i++) {
@@ -161,10 +202,10 @@ function play(seed, seconds, collect, dodge = false, size = 1) {
       const up = track.height(x, m.z) - chair.y - 0.6 * size;
       if (Math.hypot(x - chair.x, m.z - chair.z) < reach && Math.abs(up) < 1.2 * size) hits.add(m);
       if (dodge && m.z > chair.z - 0.6 && m.z < chair.z + 7) {
-        const room = track.halfWidth(m.z) - 0.7;
-        const options = [-1, 1].map((d) => x + d * (reach + 0.35)).filter((o) => Math.abs(o - track.centerX(m.z)) < room);
-        if (options.length > 0) {
-          aimX = options.sort((a, b) => Math.abs(a - chair.x) - Math.abs(b - chair.x))[0];
+        const group = near.flatMap((s) => s.items).filter((i) => i.type === 'mushroom' && i.z === m.z);
+        const free = wayAround(track, group, reach, chair.x);
+        if (free !== undefined) {
+          aimX = free;
           ahead = Math.max(m.z - chair.z, 1.5);
         }
       }
@@ -304,6 +345,118 @@ test('vocea se lungește fără să-și schimbe tonul', () => {
   for (let i = 1; i < middle.length; i++) if (middle[i - 1] < 0 && middle[i] >= 0) crossings++;
   assert.ok(Math.abs(crossings / (middle.length / rate) - 180) < 3);
   assert.ok(Math.max(...middle) < 0.56 && Math.max(...middle) > 0.44);
+});
+
+// Joacă pe traseul adevărat, cu găuri și țepi. `careful` le ocolește.
+function survive(seed, careful, seconds = 240) {
+  const track = new Track(seed);
+  const chair = createChair(track);
+  const taken = new Set();
+  const out = { z: 0, holes: 0, spikes: 0, points: 0 };
+  for (let i = 0; i < seconds / STEP && !chair.fallen; i++) {
+    const time = i * STEP;
+    const speed = Math.hypot(chair.vx, chair.vz);
+    const { index } = track.segmentAt(chair.z + 40);
+    const items = track.segments.slice(Math.max(0, index - 6), index + 1).flatMap((s) => s.items).filter((m) => m.z > chair.z - 1.2 && !taken.has(m));
+    let ahead = 3 + speed * 0.5;
+    let aim = track.centerX(chair.z + ahead);
+    const x = (m) => track.centerX(m.z) + m.side;
+    const coffee = items.filter((m) => m.type === 'coffee').sort((a, b) => a.z - b.z);
+    if (coffee[0] && Math.hypot(x(coffee[0]) - chair.x, coffee[0].z - chair.z) < 0.95) {
+      taken.add(coffee[0]);
+      drinkCoffee(chair);
+    }
+    const next = coffee.find((m) => m.z > chair.z + 1.5 && !taken.has(m));
+    if (next) [aim, ahead] = [x(next), next.z - chair.z];
+    const trap = items.filter((m) => ['hole', 'spikes', 'mushroom'].includes(m.type) && m.z < chair.z + 9).sort((a, b) => a.z - b.z)[0];
+    if (careful && trap) {
+      const half = track.halfWidth(trap.z);
+      const center = track.centerX(trap.z);
+      if (trap.type === 'spikes') {
+        const free = 2 * half - trap.length;
+        aim = center - trap.side * (half - free / 2);
+      } else {
+        aim = wayAround(track, items.filter((m) => m.z === trap.z), 0.95, chair.x) ?? aim;
+      }
+      ahead = Math.max(trap.z - chair.z, 1.5);
+    }
+    for (const m of items) {
+      if (m.type !== 'spikes' || Math.abs(m.z - chair.z) > 0.6) continue;
+      const inside = Math.abs(track.centerX(m.z) + m.side * track.halfWidth(m.z) - chair.x);
+      const reach = spikeReach(m, time);
+      if (reach > 0.2 && inside < reach + 0.25 && chair.y - track.height(chair.x, m.z) < 0.75) {
+        taken.add(m);
+        out.spikes++;
+        hitSpikes(chair);
+      }
+    }
+    const wanted = (aim - chair.x) / ahead;
+    const target = Math.atan2(wanted, 1) + (wanted * Math.max(chair.vz, 3) - chair.vx) * 0.12;
+    const before = chair.z;
+    if (stepChair(chair, track, { ...idle, push: speed < 10 * tempo(chair.z) ? 1 : 0, turn: Math.max(-1, Math.min(1, (target - chair.yaw) * 5)) }).includes('hole')) out.holes++;
+    if (chair.fallen && !chair.trapped) out.edge = track.segmentAt(chair.z - 8).surface + '/' + track.segmentAt(chair.z - 8).feature;
+    out.points += Math.max(0, chair.z - before) * multiplierAt(chair.z);
+  }
+  out.z = chair.z;
+  return out;
+}
+
+test('dificultatea și punctele cresc exponențial', () => {
+  for (const z of [0, 300, 1000]) assert.ok(Math.abs(danger(z + 500) / danger(z) - 2) < 1e-9);
+  assert.deepEqual([0, 499, 500, 1000, 1500].map(multiplierAt), [1, 1, 2, 4, 8]);
+  assert.equal(hazardChance(50), 0);
+  assert.ok(tempo(0) === 1 && tempo(5000) < 1.36);
+  const count = [0, 0, 0, 0];
+  for (let seed = 1; seed <= 40; seed++) {
+    const track = new Track(seed);
+    track.segmentAt(2000);
+    for (const m of track.segments.flatMap((s) => s.items)) if (['hole', 'spikes'].includes(m.type) && m.z < 2000) count[Math.floor(m.z / 500)] += 1 / 40;
+  }
+  console.log('găuri și țepi pe nivel:', count.map((n) => n.toFixed(1)).join(' '));
+  assert.ok(count[0] < count[1] && count[1] < count[2]);
+});
+
+test('pe lângă orice capcană rămâne loc de trecere', () => {
+  let nearest = Infinity;
+  for (let seed = 1; seed <= 60; seed++) {
+    const track = new Track(seed);
+    track.segmentAt(3000);
+    const traps = track.segments.flatMap((s) => s.items).filter((m) => ['hole', 'spikes', 'mushroom'].includes(m.type)).sort((a, b) => a.z - b.z);
+    traps.forEach((m, i) => {
+      if (i && m.z !== traps[i - 1].z) nearest = Math.min(nearest, m.z - traps[i - 1].z);
+      const half = track.halfWidth(m.z);
+      if (m.type === 'hole') assert.ok(half + Math.abs(m.side) - m.radius > 1.5, `gaură la ${m.z}`);
+      if (m.type === 'spikes') assert.ok(2 * half - m.length > 1.5, `țepi la ${m.z}`);
+    });
+  }
+  assert.ok(nearest > 9, `prea aproape: ${nearest}`);
+});
+
+test('cu atenție ajungi departe, fără atenție nu', () => {
+  const run = (careful) => Array.from({ length: 40 }, (_, k) => survive(k + 1, careful));
+  const median = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+  for (const careful of [true, false]) {
+    const all = run(careful);
+    console.log(careful ? 'atent:' : 'neatent:', 'metri', median(all.map((r) => Math.round(r.z))), 'puncte', median(all.map((r) => Math.round(r.points))), 'în gaură', all.filter((r) => r.holes).length, '/40 țepi', all.reduce((a, r) => a + r.spikes, 0), 'pe margine', JSON.stringify(all.filter((r) => r.edge).reduce((a, r) => ({ ...a, [r.edge]: (a[r.edge] ?? 0) + 1 }), {})), 'cel mai departe', Math.round(Math.max(...all.map((r) => r.z))));
+  }
+  assert.ok(median(run(true).map((r) => r.z)) > 1.8 * median(run(false).map((r) => r.z)));
+});
+
+test('uriașul trece peste găuri, iar țepii nu îi schimbă mărimea', () => {
+  const track = new Track(1);
+  track.segments[0].items.push({ type: 'hole', z: 8, side: 0, radius: 1 });
+  for (const size of [1, 2.44]) {
+    const chair = { ...createChair(track), z: 5, vz: 10, size };
+    chair.x = track.centerX(8);
+    chair.y = track.height(chair.x, 5);
+    for (let i = 0; i < 3 / STEP && !chair.fallen; i++) stepChair(chair, track, idle);
+    assert.equal(chair.trapped, size === 1);
+    assert.equal(chair.fallen, size === 1);
+  }
+  const giant = { ...createChair(track), size: 2.44, vz: 10 };
+  hitSpikes(giant);
+  assert.equal(giant.size, 2.44);
+  assert.ok(giant.energy < 0.7 && giant.vz < 5);
 });
 
 test('cafelele sunt dese pe tot traseul', () => {

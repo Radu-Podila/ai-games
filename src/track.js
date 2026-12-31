@@ -1,3 +1,5 @@
+import { createHazard, hazardChance } from './difficulty.js';
+
 // Traseu infinit, generat din segmente cu suprafețe aleatorii.
 // drag = frânare la rulare, grip = cât de repede dispare alunecarea laterală, push = forța picioarelor.
 export const SURFACES = {
@@ -31,13 +33,17 @@ export function mulberry32(seed) {
 }
 
 export const COFFEE_SPACING = 12; // metri între cafele
-const MUSHROOM_CHANCE = 0.45; // între două cafele la rând
+const MUSHROOM_CHANCE = 0.52; // între două cafele la rând
+const WHITE_CHANCE = 0.4; // restul sunt verzi
+const PAIR_CHANCE = 0.5; // una verde și una albă, de o parte și de alta
 const TRAPS = { banana: 0.16, cloud: 0.06 }; // șansa pe segment
 const MUSHROOM_START = 35; // primii metri sunt liberi
 const DROP = 0.5; // lungimea pe care coboară brusc capătul unei rampe
 
 export class Track {
-  constructor(seed) {
+  // Fără `hazards` traseul nu are găuri și țepi (pentru teste).
+  constructor(seed, { hazards = true } = {}) {
+    this.hazards = hazards;
     this.random = mulberry32(seed);
     this.phase = [this.random() * 6.28, this.random() * 6.28];
     this.segments = [];
@@ -61,9 +67,23 @@ export class Track {
       this.coffeeSide = Math.max(-reach, Math.min(reach, this.coffeeSide + (r() * 2 - 1) * 2));
       segment.items.push({ type: 'coffee', z: this.coffeeZ, side: this.coffeeSide });
       // Ciupercile stau chiar în drum, la jumătate între cafele: trebuie ocolite.
+      // Unde nu e ciupercă poate fi o gaură sau țepi, tot mai des cu distanța.
+      const z = (from.z + this.coffeeZ) / 2;
+      const line = (from.side + this.coffeeSide) / 2;
       if (from.z > MUSHROOM_START && r() < MUSHROOM_CHANCE) {
-        const side = (from.side + this.coffeeSide) / 2 + (r() * 2 - 1) * 1.1;
-        segment.items.push({ type: 'mushroom', z: (from.z + this.coffeeZ) / 2, side });
+        const kind = r() < WHITE_CHANCE ? 'white' : 'green';
+        // Pe drum lat pot sta două: alegi una sau treci printre ele.
+        if (r() < PAIR_CHANCE && reach > 1.6) {
+          const middle = Math.max(1.6 - reach, Math.min(reach - 1.6, line));
+          segment.items.push(
+            { type: 'mushroom', kind, z, side: middle - 1.65 },
+            { type: 'mushroom', kind: kind === 'white' ? 'green' : 'white', z, side: middle + 1.65 },
+          );
+        } else {
+          segment.items.push({ type: 'mushroom', kind, z, side: line + (r() * 2 - 1) * 1.1 });
+        }
+      } else if (r() < hazardChance(z) && this.hazards && !this.isJumpZone(z, segment)) {
+        segment.items.push(createHazard(z, line, reach + 1.4, r));
       }
       this.coffeeLast = this.coffeeZ;
       this.coffeeZ += COFFEE_SPACING * (0.85 + r() * 0.3);
@@ -71,7 +91,7 @@ export class Track {
     if (segment.index > 0) {
       const placed = segment.items.slice();
       // O cutie nu stă lângă o ciupercă, ca să rămână loc de trecere.
-      const blocked = (z, side) => placed.some((c) => (c.type === 'mushroom'
+      const blocked = (z, side) => placed.some((c) => (c.type !== 'coffee'
         ? Math.abs(c.z - z) < 4
         : Math.abs(c.z - z) < 3 && Math.abs(c.side - side) < 1.8));
       const boxes = Math.floor(r() * 3);
@@ -94,6 +114,25 @@ export class Track {
     }
     this.segments.push(segment);
     return segment;
+  }
+
+  // După rampe și trambuline scaunul zboară, deci acolo nu punem capcane.
+  isJumpZone(z, segment) {
+    return [...this.segments.slice(-2), segment].some((s) => (s.surface === 'trambulina' || s.feature === 'ramp')
+      && z > s.start - 2 && z < (s.surface === 'trambulina' ? s.end : s.start) + 14);
+  }
+
+  // Gaura în care se află punctul, dacă există.
+  holeAt(x, z) {
+    const { index } = this.segmentAt(z);
+    for (const segment of [this.segments[index], this.segments[index + 1]]) {
+      for (const item of segment?.items ?? []) {
+        if (item.type !== 'hole' || Math.abs(item.z - z) > item.radius) continue;
+        // Abia când centrul scaunului trece de margine cade înăuntru.
+        if (Math.hypot(this.centerX(item.z) + item.side - x, item.z - z) < item.radius * 0.8) return item;
+      }
+    }
+    return null;
   }
 
   addRandom() {

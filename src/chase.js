@@ -1,3 +1,5 @@
+import { tempo } from './difficulty.js';
+
 // Urmărirea poliției: logica pură, fără grafică.
 
 export const CHASE_SECONDS = 15;
@@ -34,7 +36,8 @@ export class Chase {
 
     this.time += dt;
     const pace = SURFACE_PACE[track.segmentAt(chair.z - this.gap).surface] ?? 1;
-    const speed = this.time < WARNING_SECONDS ? Math.min(chair.vz, POLICE_SPEED) : POLICE_SPEED * pace;
+    const top = POLICE_SPEED * tempo(chair.z);
+    const speed = this.time < WARNING_SECONDS ? Math.min(chair.vz, top) : top * pace;
     this.gap = Math.min(MAX_GAP, this.gap + (chair.vz - speed) * dt);
 
     if (this.gap <= 1 + chair.size * 0.35) return this.end(chair, chair.size > CRUSH_SIZE ? 'crushed' : 'caught');

@@ -8,5 +8,7 @@ export const LINES = [
   { id: 'copaci', when: 'Îl arunci pe polițist în copaci', example: 'Aoleu, mamăăă!' },
   { id: 'cutie', when: 'Lovești o cutie', example: 'Au, fir-ar a dracu’!' },
   { id: 'ciuperca', when: 'Mănânci o ciupercă', example: 'Ce căcat am mâncat?' },
+  { id: 'gaura', when: 'Cazi într-o gaură', example: 'Băga-mi-aș picioarele în primăria voastră!' },
+  { id: 'tepi', when: 'Te înțeapă țepii din lateral', example: 'Au, curu’ meu!' },
   { id: 'cafea', when: 'Rămâi fără cofeină', example: 'Mor, frate, dă-mi o cafea!' },
 ];

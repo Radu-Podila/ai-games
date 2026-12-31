@@ -1,3 +1,4 @@
+import { tempo } from './difficulty.js';
 import { SURFACES } from './track.js';
 
 export const STEP = 1 / 120;
@@ -15,13 +16,27 @@ export function drinkCoffee(chair) {
   chair.energy = Math.min(1, chair.energy + COFFEE_ENERGY);
 }
 
-export const MAX_SIZE = 2.8;
+const GROWTH = 0.36; // cât crește la fiecare ciupercă verde, fără limită
+const JUMP_SPEED = 5.7; // cam 1,6 m înălțime
 const INVERTED_SECONDS = 7;
 
-// Fiecare ciupercă îl mai crește puțin și îi inversează comenzile.
-export function eatMushroom(chair) {
-  chair.size = Math.min(MAX_SIZE, chair.size + 0.36);
+// Cea verde îl crește și îi inversează comenzile, cea albă îl aduce la mărimea normală.
+export function eatMushroom(chair, kind = 'green') {
+  if (kind === 'white') {
+    chair.size = 1;
+    return;
+  }
+  chair.size += GROWTH;
   chair.inverted = INVERTED_SECONDS;
+}
+
+export const GIANT = 1.9; // de la mărimea asta zdrobește cutii și nu mai încape în găuri
+
+// Țepii îl încetinesc și îi varsă cafeaua.
+export function hitSpikes(chair) {
+  chair.energy = Math.max(0, chair.energy - 0.35);
+  chair.vx *= 0.35;
+  chair.vz *= 0.35;
 }
 
 export const SLIP_SECONDS = 0.75;
@@ -55,7 +70,7 @@ export function createChair(track) {
     vx: 0, vy: 0, vz: 0,
     yaw: 0, spin: 0,
     grounded: true, airTime: 0, airSpin: 0,
-    fallen: false, surface: 'parchet', time: 0, energy: 1, size: 1, inverted: 0, slip: 0,
+    fallen: false, surface: 'parchet', time: 0, energy: 1, size: 1, inverted: 0, slip: 0, trapped: false,
   };
 }
 
@@ -80,6 +95,15 @@ export function stepChair(chair, track, input, dt = STEP) {
   c.spin = c.grounded ? wantedSpin : c.spin + (wantedSpin - c.spin) * Math.min(1, 40 * dt);
   c.yaw += c.spin * dt;
 
+  if (c.grounded && !c.trapped && c.size <= GIANT && track.holeAt(c.x, c.z)) {
+    c.trapped = true;
+    c.grounded = false;
+    c.airTime = c.airSpin = 0;
+    c.vx *= 0.15;
+    c.vz *= 0.15;
+    events.push('hole');
+  }
+
   const segment = track.segmentAt(c.z);
   const surface = SURFACES[segment.surface];
 
@@ -94,7 +118,7 @@ export function stepChair(chair, track, input, dt = STEP) {
 
     // Odihnit, pleacă de pe loc cu un impuls puternic, care se stinge până la 7 m/s.
     const launch = 1 + 2 * (1 - tired) * Math.max(0, 1 - pace / 7);
-    const push = input.push * surface.push * (input.push < 0 ? 0.5 : launch);
+    const push = input.push * surface.push * (input.push < 0 ? 0.5 : launch) * tempo(c.z);
     c.vx += (fx * push - GRAVITY * gx) * dt;
     c.vz += (fz * push - GRAVITY * gz + (surface.belt ?? 0)) * dt;
 
@@ -122,7 +146,7 @@ export function stepChair(chair, track, input, dt = STEP) {
     c.vy = c.vx * gx + c.vz * gz;
 
     if (input.jump) {
-      c.vy = Math.max(c.vy, 0) + 4.2;
+      c.vy = Math.max(c.vy, 0) + JUMP_SPEED;
       c.grounded = false;
       events.push('jump');
     } else if (surface.bounce) {
@@ -138,7 +162,7 @@ export function stepChair(chair, track, input, dt = STEP) {
 
   if (!c.grounded) {
     // Puțin control în aer, ca săriturile să poată fi corectate.
-    const airPush = input.push * 5 * (1 - 0.7 * tired);
+    const airPush = c.trapped ? 0 : input.push * 5 * (1 - 0.7 * tired);
     c.vx += Math.sin(c.yaw) * airPush * dt;
     c.vz += Math.cos(c.yaw) * airPush * dt;
     const keep = Math.exp(-0.35 * dt);
@@ -152,7 +176,7 @@ export function stepChair(chair, track, input, dt = STEP) {
   c.y += c.vy * dt;
   c.z += c.vz * dt;
 
-  const onTrack = track.isOnTrack(c.x, c.z);
+  const onTrack = !c.trapped && track.isOnTrack(c.x, c.z);
   const ground = track.height(c.x, c.z);
 
   if (onTrack && c.y <= ground && c.y > ground - 1) {
@@ -175,6 +199,6 @@ export function stepChair(chair, track, input, dt = STEP) {
     c.airSpin += c.spin * dt;
   }
 
-  if (c.y < ground - 14) c.fallen = true;
+  if (c.y < ground - (c.trapped ? 5 : 14)) c.fallen = true;
   return events;
 }

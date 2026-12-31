@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Chase } from './chase.js';
+import { LEVEL_LENGTH, levelAt, multiplierAt } from './difficulty.js';
 import { Finger } from './controls.js';
 import { Music } from './music.js';
-import { createChair, drinkCoffee, eatMushroom, MAX_SIZE, readControls, slipAngle, slipOnBanana, stepChair, STEP, tiredness } from './physics.js';
+import { createChair, drinkCoffee, eatMushroom, GIANT, hitSpikes, readControls, slipAngle, slipOnBanana, stepChair, STEP, tiredness } from './physics.js';
 import { Police } from './police.js';
 import { SEASONS, seasonAt } from './seasons.js';
 import { Smoke } from './smoke.js';
@@ -13,7 +14,7 @@ import { World } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  distance: $('distance'), bonus: $('bonus'), surface: $('surface'), toast: $('toast'),
+  distance: $('distance'), bonus: $('bonus'), level: $('level'), next: $('next-fill'), surface: $('surface'), toast: $('toast'),
   over: $('over'), result: $('result'), best: $('best'), again: $('again'), status: $('status'),
   energy: $('energy-fill'),
   inverted: $('inverted'),
@@ -107,7 +108,7 @@ ui.again.addEventListener('click', () => start());
 // --- Starea jocului ---
 const SLOW_SECONDS = 5; // cât ține norul verde
 const state = {
-  slow: 0, over: false, overAt: 0, bonus: 0, far: 0 };
+  slow: 0, over: false, overAt: 0, bonus: 0, far: 0, points: 0, level: 1 };
 let track;
 let world;
 let chair;
@@ -175,7 +176,7 @@ function start() {
   copyPose(previousPose, chair);
   copyPose(view, chair);
   finger.cancel();
-  Object.assign(state, { over: false, intro: true, bonus: 0, far: 0, slow: 0 });
+  Object.assign(state, { over: false, intro: true, bonus: 0, far: 0, points: 0, level: 1, slow: 0 });
   held.clear();
   jumpBuffer = 0;
   accumulator = 0;
@@ -188,12 +189,15 @@ function start() {
   camera.position.set(0, chair.y + 3, -6);
 }
 
+const totalScore = () => Math.floor(state.points) + state.bonus;
+const times = () => multiplierAt(state.far); // de câte ori se înmulțesc punctele acum
+
 function finish(title = 'Ai căzut de pe scaun!') {
   ui.title.textContent = title;
   music.siren(0);
   state.over = true;
   state.overAt = performance.now();
-  const score = Math.floor(state.far) + state.bonus;
+  const score = totalScore();
   const best = Math.max(readBest(), score);
   try { localStorage.setItem('chair-best', best); } catch { /* fără salvare */ }
   ui.result.textContent = `${score} puncte`;
@@ -202,8 +206,12 @@ function finish(title = 'Ai căzut de pe scaun!') {
 }
 
 function handleEvent(event) {
+  if (event === 'hole') {
+    toast('Gaură!');
+    music.say(music.hasVoice('gaura') ? 'gaura' : 'copaci', true);
+  }
   if (event.trick) {
-    const points = event.trick * 25;
+    const points = event.trick * 25 * times();
     state.bonus += points;
     toast(`Rotație ${event.trick * 360}°  +${points}`);
   }
@@ -221,11 +229,14 @@ function simulate(dt) {
     if (events.includes('jump')) jumpBuffer = 0;
     events.forEach(handleEvent);
   }
-  state.far = Math.max(state.far, chair.z);
+  if (chair.z > state.far) {
+    state.points += (chair.z - state.far) * times();
+    state.far = chair.z;
+  }
 
   for (const hit of world.update(chair, time, dt)) {
     if (hit === 'coffee') {
-      state.bonus += 10;
+      state.bonus += 10 * times();
       drinkCoffee(chair);
       chair.vx += Math.sin(chair.yaw) * 2;
       chair.vz += Math.cos(chair.yaw) * 2;
@@ -234,22 +245,31 @@ function simulate(dt) {
       ui.energy.parentElement.classList.add('sip');
     } else if (hit === 'mushroom') {
       music.say('ciuperca');
-      const grew = chair.size < MAX_SIZE - 0.01;
       eatMushroom(chair);
-      state.bonus += 15;
-      toast(grew ? 'Ciupercă! Crești! +15' : 'Ciupercă! Ești uriaș! +15');
+      state.bonus += 15 * times();
+      toast(`Ciupercă verde! Crești! +${15 * times()}`);
+    } else if (hit === 'white mushroom') {
+      music.say('ciuperca');
+      const shrank = chair.size > 1;
+      eatMushroom(chair, 'white');
+      state.bonus += 15 * times();
+      toast(`Ciupercă albă! ${shrank ? 'Ești iar normal' : 'Ești deja normal'}! +${15 * times()}`);
     } else if (hit === 'banana') {
       slipOnBanana(chair);
       toast('Banană! Te învârți!');
     } else if (hit === 'cloud') {
       state.slow = SLOW_SECONDS;
-      state.bonus += 20;
+      state.bonus += 20 * times();
       smelled = !chase.active;
       chase.smell(chair);
-      toast('Fum dubios… totul e leneș +20');
-    } else if (chair.size > 1.9) {
-      state.bonus += 5;
-      toast('Zdrobit! +5');
+      toast(`Fum dubios… totul e leneș +${20 * times()}`);
+    } else if (hit === 'spikes') {
+      hitSpikes(chair);
+      toast('Țepi! Au!');
+      music.say(music.hasVoice('tepi') ? 'tepi' : 'cutie', true);
+    } else if (chair.size > GIANT) {
+      state.bonus += 5 * times();
+      toast(`Zdrobit! +${5 * times()}`);
     } else {
       chair.vx *= 0.55;
       chair.vz *= 0.55;
@@ -270,8 +290,13 @@ function simulate(dt) {
     music.song = season;
     if (!chase.active) toast(`${SEASONS[season].name}!`);
   }
+  const level = levelAt(state.far);
+  if (level > state.level) {
+    state.level = level;
+    toast(`Nivelul ${level}! Puncte ×${times()}`);
+  }
   updateChase(dt);
-  if (chair.fallen && !state.over) finish();
+  if (chair.fallen && !state.over) finish(chair.trapped ? 'Ai căzut în gaură!' : undefined);
 }
 
 function updateChase(dt) {
@@ -286,14 +311,14 @@ function updateChase(dt) {
     police.leave(result, chair);
     music.say({ escaped: 'scapat', slipped: 'banana', crushed: 'copaci', caught: 'arestat' }[result], true);
     if (result === 'escaped') {
-      state.bonus += 50;
-      toast('Ai scăpat de poliție! +50');
+      state.bonus += 50 * times();
+      toast(`Ai scăpat de poliție! +${50 * times()}`);
     } else if (result === 'slipped') {
-      state.bonus += 75;
-      toast('Polițistul a călcat pe banană! +75');
+      state.bonus += 75 * times();
+      toast(`Polițistul a călcat pe banană! +${75 * times()}`);
     } else if (result === 'crushed') {
-      state.bonus += 40;
-      toast('L-ai trimis în copaci! +40');
+      state.bonus += 40 * times();
+      toast(`L-ai trimis în copaci! +${40 * times()}`);
     } else {
       finish('Ești arestat!');
     }
@@ -310,6 +335,10 @@ function animateModel(dt) {
   const speed = Math.hypot(chair.vx, chair.vz);
   size += (chair.size - size) * damp(5, dt);
   model.scale.setScalar(size);
+  // Camera se depărtează când e uriaș, deci și ceața.
+  const away = Math.max(1, size ** 0.75);
+  scene.fog.near = 30 * away;
+  scene.fog.far = 125 * Math.min(away, 1.6);
   if (chair.grounded) {
     const e = 0.3;
     targetNormal.set(
@@ -419,7 +448,9 @@ function updateHud() {
   ui.stick.hidden = !finger.active || state.over;
   if (finger.active) ui.knob.style.transform = `translateX(${-finger.steer * 60}px)`;
   ui.distance.textContent = `${Math.floor(state.far)} m`;
-  ui.bonus.textContent = `Bonus ${state.bonus}`;
+  ui.bonus.textContent = `${totalScore()} puncte`;
+  ui.level.textContent = `Nivelul ${state.level} · puncte ×${times()}`;
+  ui.next.style.transform = `scaleX(${(state.far % LEVEL_LENGTH) / LEVEL_LENGTH})`;
   const snowy = chair.surface === 'iarba' && SEASONS[season].name === 'Iarna';
   ui.surface.textContent = snowy ? 'Zăpadă – zdruncină' : SURFACES[chair.surface].label;
   ui.energy.style.transform = `scaleX(${chair.energy})`;
