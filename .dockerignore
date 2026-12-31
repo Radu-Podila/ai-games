@@ -1,0 +1,13 @@
+# Ce nu intră în imagine: doar codul jocului și public/ sunt necesare la build.
+.git
+.github
+.claude
+.mcp.json
+node_modules
+dist
+blender
+tools
+tests
+*.md
+Dockerfile
+.dockerignore
