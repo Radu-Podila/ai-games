@@ -9,6 +9,16 @@ npm install
 npm run dev
 ```
 
+## Publicare
+
+Jocul e la https://nexti.ro/ai/. Fiecare push pe `main` îl publică singur, în câteva minute:
+[deploy.yml](.github/workflows/deploy.yml) construiește imaginea din [Dockerfile](Dockerfile)
+și scrie versiunea nouă în repo-ul `gitops-stargate`, de unde o instalează Argo CD.
+Modificările care ating doar `blender/`, `tools/` sau fișiere `.md` nu pornesc publicarea.
+
+Jocul e servit de sub `/ai/`, deci fișierele din `public/` se cer cu
+`import.meta.env.BASE_URL` în față, nu cu `/` simplu.
+
 ## Structură
 
 - `src/` – codul jocului
