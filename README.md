@@ -14,6 +14,7 @@ npm run dev
 - `src/` – codul jocului
 - `blender/` – fișierele sursă `.blend`
 - `public/models/` – modelele exportate ca `.glb`
+- `public/music/` – muzica; autorii și licențele sunt în [CREDITS.md](CREDITS.md)
 - `tools/` – scripturi pentru Blender
 - `.mcp.json` – conexiunea Claude Code la Blender
 

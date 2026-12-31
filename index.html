@@ -38,6 +38,8 @@
       #help { position: fixed; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 14px; pointer-events: none; }
       #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: 20px; }
       #over { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: #14202ea6; color: #fff; text-align: center; }
+      #credits { max-width: min(560px, 88vw); margin: 14px 0 0; font-size: 13px; line-height: 1.6; }
+      #credits a { color: #ffd9a8; }
       #over h1 { margin: 0; font-size: 44px; }
       #result { font-size: 26px; }
       button { font: inherit; border: 0; cursor: pointer; }
@@ -74,6 +76,7 @@
       <div id="result"></div>
       <div id="best"></div>
       <button id="again">Încă o tură</button>
+      <p id="credits">Muzică: <a href="https://freemusicarchive.org/music/Dilating_Times/single/catalina-dub" target="_blank" rel="noopener">Catalina Dub</a> – Tommaso Croce (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · <a href="https://opengameart.org/content/pirates-theme" target="_blank" rel="noopener">Pirates Theme</a> – <a href="http://soundcloud.com/rezoner" target="_blank" rel="noopener">Rezoner</a> (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>) · <a href="https://opengameart.org/content/reggae" target="_blank" rel="noopener">Reggae</a> – Alex McCulloch (CC0)</p>
     </div>
     <div id="status">Se încarcă…</div>
     <script type="module" src="/src/main.js"></script>
