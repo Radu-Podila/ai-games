@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.blend1
+*.blend2
+*.log
+.claude/settings.local.json
