@@ -458,7 +458,7 @@ function updateScore() {
   const x = Math.min(Math.max((overHead.x + 1) / 2, 0.15), 0.85) * innerWidth;
   const y = Math.min(Math.max(((1 - overHead.y) / 2) * innerHeight, top), innerHeight - 20);
   ui.score.style.transform = `translate(${x}px, ${y}px)`;
-  ui.points.style.fontSize = `${(narrow ? 24 : 32) + Math.min(state.level - 1, 6) * (narrow ? 2 : 4)}px`;
+  ui.points.style.fontSize = `${(narrow ? 14 : 18) + Math.min(state.level - 1, 6) * (narrow ? 0.5 : 1)}px`;
   ui.points.textContent = totalScore();
 }
 
