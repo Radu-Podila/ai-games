@@ -4,6 +4,7 @@ import { createChair, drinkCoffee, eatMushroom, MAX_SIZE, readControls, slipAngl
 import { Chase, CHASE_SECONDS } from '../src/chase.js';
 import { fingerSteer } from '../src/controls.js';
 import { SEASON_LENGTH, seasonAt } from '../src/seasons.js';
+import { stretch } from '../src/voicefx.js';
 import { mulberry32, SURFACES, Track } from '../src/track.js';
 
 const idle = { push: 0, turn: 0, brake: false, jump: false };
@@ -290,6 +291,19 @@ test('pe toate suprafețele prinzi viteză', () => {
     }
     assert.ok(Math.hypot(chair.vx, chair.vz) > 11.5, `${surface}: ${chair.vz}`);
   }
+});
+
+test('vocea se lungește fără să-și schimbe tonul', () => {
+  const rate = 24000;
+  const ratio = 2 ** (3 / 12);
+  const sound = Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 180 * i) / rate));
+  const longer = stretch(sound, ratio, rate);
+  assert.ok(Math.abs(longer.length / sound.length - ratio) < 0.001);
+  const middle = longer.subarray(2400, 24000);
+  let crossings = 0;
+  for (let i = 1; i < middle.length; i++) if (middle[i - 1] < 0 && middle[i] >= 0) crossings++;
+  assert.ok(Math.abs(crossings / (middle.length / rate) - 180) < 3);
+  assert.ok(Math.max(...middle) < 0.56 && Math.max(...middle) > 0.44);
 });
 
 test('cafelele sunt dese pe tot traseul', () => {

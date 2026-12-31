@@ -233,6 +233,7 @@ function simulate(dt) {
       void ui.energy.offsetWidth;
       ui.energy.parentElement.classList.add('sip');
     } else if (hit === 'mushroom') {
+      music.say('ciuperca');
       const grew = chair.size < MAX_SIZE - 0.01;
       eatMushroom(chair);
       state.bonus += 15;
@@ -253,10 +254,12 @@ function simulate(dt) {
       chair.vx *= 0.55;
       chair.vz *= 0.55;
       toast('Au!');
+      music.say('cutie');
     }
   }
   if (chair.energy < 0.25 && !warned) {
     warned = true;
+    music.say('cafea');
     toast('Tuse, tuse… vreau cafea!');
   } else if (chair.energy > 0.5) {
     warned = false;
@@ -275,12 +278,13 @@ function updateChase(dt) {
   let result = chase.update(dt, chair, track);
   if (chase.active && world.slipPolice(chase.position(chair, track))) result = chase.end(chair, 'slipped');
   if (result === 'start') {
+    music.say(smelled ? 'miros' : 'politie', true);
     const shout = smelled ? 'Poliția! Miroase ciudat aici!' : 'Poliția! Trage scaunul pe dreapta!';
     smelled = false;
     toast(shout);
-    music.say(shout);
   } else if (result) {
     police.leave(result, chair);
+    music.say({ escaped: 'scapat', slipped: 'banana', crushed: 'copaci', caught: 'arestat' }[result], true);
     if (result === 'escaped') {
       state.bonus += 50;
       toast('Ai scăpat de poliție! +50');
@@ -291,7 +295,6 @@ function updateChase(dt) {
       state.bonus += 40;
       toast('L-ai trimis în copaci! +40');
     } else {
-      music.say('Ești arestat!');
       finish('Ești arestat!');
     }
   }

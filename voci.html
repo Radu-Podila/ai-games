@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voci – Scaunul nebun</title>
+    <style>
+      body { margin: 0; background: #f3ead8; color: #14202e; font: 17px/1.5 system-ui, sans-serif; }
+      main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+      h1 { margin: 0 0 8px; font-size: 34px; line-height: 1.15; }
+      a { color: #a1470b; }
+      #message { min-height: 26px; margin: 12px 0; font-weight: 600; color: #a3201a; }
+      section { padding: 18px 0; border-top: 1px solid #14202e33; }
+      h2 { margin: 0; font-size: 19px; }
+      section p { margin: 2px 0 12px; }
+      .actions, .take { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+      .take { margin-top: 10px; }
+      button, .file { min-height: 44px; box-sizing: border-box; padding: 9px 16px; border: 2px solid #14202e; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+      .record { background: #14202e; color: #fff; }
+      .record.on { border-color: #c4261d; background: #c4261d; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      button:focus-visible, .file:focus-within { outline: 3px solid #e07a1f; outline-offset: 2px; }
+      .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Înregistrează vocile</h1>
+      <p>Apasă „Înregistrează”, strigă replica, apoi apasă „Stop”. Textele sunt doar idei, zi ce vrei tu. Poți face mai multe variante la fiecare, iar jocul alege una la întâmplare. După ce termini, <a href="/">reîncarcă jocul</a>.</p>
+      <div id="message" role="status"></div>
+      <div id="lines"></div>
+    </main>
+    <script type="module" src="/src/voci.js"></script>
+  </body>
+</html>

@@ -15,6 +15,7 @@ npm run dev
 - `blender/` – fișierele sursă `.blend`
 - `public/models/` – modelele exportate ca `.glb`
 - `public/music/` – muzica; autorii și licențele sunt în [CREDITS.md](CREDITS.md)
+- `public/voices/` – vocile, înregistrate cu `npm run dev` la http://localhost:5173/voci.html
 - `tools/` – scripturi pentru Blender
 - `.mcp.json` – conexiunea Claude Code la Blender
 
