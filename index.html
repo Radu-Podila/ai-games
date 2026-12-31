@@ -18,8 +18,6 @@
       #energy.sip { animation: sip 0.35s ease-out; }
       @keyframes sip { 40% { transform: scale(1.06, 1.7); background: #ffd9a8; } }
       #surface { position: fixed; top: 20px; right: 20px; padding: 8px 14px; border-radius: 8px; background: #14202e; color: #fff; }
-      #inverted { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 8px; background: #d3202e; color: #fff; font-size: 20px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
-      @media (max-width: 720px) { #inverted { top: 176px; } }
       #mirror { position: fixed; top: 16px; left: 50%; width: min(300px, 62vw); height: 130px; transform: translateX(-50%); box-sizing: border-box; border: 4px solid #14202e; border-radius: 10px; pointer-events: none; }
       #mirror.close { border-color: #ff3b30; }
       #gap { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; background: #14202ed9; color: #fff; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -29,8 +27,7 @@
       #flash::after { background: linear-gradient(270deg, #2050ff75, transparent 28%); animation-delay: -0.55s; }
       @keyframes flash { 0%, 100% { opacity: 0.1; } 50% { opacity: 1; } }
       @media (prefers-reduced-motion: reduce) { #flash::before, #flash::after { animation: none; opacity: 0.6; } }
-      .chased #inverted { top: 160px; }
-      @media (max-width: 720px) { #mirror { top: 176px; height: 110px; } .chased #inverted { top: 296px; } .chased #toast { top: 43%; } }
+      @media (max-width: 720px) { #mirror { top: 176px; height: 110px; } .chased #toast { top: 43%; } }
       #level { margin-top: 8px; font-size: 14px; }
       #next { height: 5px; margin-top: 4px; border-radius: 3px; background: #ffffff33; overflow: hidden; }
       #next-fill { height: 100%; background: #8fd16a; transform: scaleX(0); transform-origin: left; }
@@ -69,7 +66,6 @@
     <div id="mirror" hidden><div id="gap"></div></div>
     <div id="hud"><div id="distance">0 m</div><div id="bonus">0 puncte</div><div id="level">Nivelul 1</div><div id="next"><div id="next-fill"></div></div><div style="margin-top: 12px">Cofeină</div><div id="energy"><div id="energy-fill"></div></div></div>
     <div id="surface">Parchet</div>
-    <div id="inverted" role="status" hidden></div>
     <button id="sound" type="button">Sunet: pornit</button>
     <div id="toast" role="status"></div>
     <div id="help"><span id="touch-help">Trage cu degetul stânga-dreapta · atinge scurt ca să sari</span><span id="key-help">W / ↑ împinge · A D / ← → rotește · S / ↓ frânează · Space sare · R ia-o de la capăt · M sunetul</span></div>

@@ -17,7 +17,6 @@ const ui = {
   distance: $('distance'), bonus: $('bonus'), level: $('level'), next: $('next-fill'), surface: $('surface'), toast: $('toast'),
   over: $('over'), result: $('result'), best: $('best'), again: $('again'), status: $('status'),
   energy: $('energy-fill'),
-  inverted: $('inverted'),
   title: $('over-title'), mirror: $('mirror'), gap: $('gap'), flash: $('flash'),
   sound: $('sound'), stick: $('stick'), knob: $('knob'),
 };
@@ -454,16 +453,9 @@ function updateHud() {
   const snowy = chair.surface === 'iarba' && SEASONS[season].name === 'Iarna';
   ui.surface.textContent = snowy ? 'Zăpadă – zdruncină' : SURFACES[chair.surface].label;
   ui.energy.style.transform = `scaleX(${chair.energy})`;
-  const inverted = chair.inverted > 0 && !state.over;
-  music.dizzy = inverted;
-  ui.inverted.hidden = !inverted;
-  if (inverted) ui.inverted.textContent = `Comenzi inversate: ${Math.ceil(chair.inverted)}`;
   const slow = state.slow > 0 && !state.over;
   music.slow = slow;
-  renderer.domElement.style.filter = [
-    slow ? 'sepia(0.45) hue-rotate(45deg) saturate(1.5)' : '',
-    inverted ? `hue-rotate(${Math.sin(time * 1.5) * 55}deg) saturate(1.35)` : '',
-  ].join(' ').trim();
+  renderer.domElement.style.filter = slow ? 'sepia(0.45) hue-rotate(45deg) saturate(1.5)' : '';
   ui.energy.classList.toggle('low', chair.energy < 0.25);
 }
 

@@ -91,7 +91,7 @@ test('la viteză mică virajul este fin și scaunul merge încotro e întors', (
   }
 });
 
-test('ciupercile cresc scaunul treptat și inversează temporar comenzile', () => {
+test('ciupercile verzi cresc scaunul și lasă comenzile normale', () => {
   const track = new Track(1);
   const chair = createChair(track);
   const keys = new Set(['up', 'left']);
@@ -103,24 +103,18 @@ test('ciupercile cresc scaunul treptat și inversează temporar comenzile', () =
   eatMushroom(chair);
   assert.ok(chair.size > size);
   chair.vz = 5;
-  assert.deepEqual(readControls(keys, chair, false), { push: 0, turn: -1, brake: true, jump: false });
-  assert.equal(readControls(new Set(['down']), chair, false).push, 1);
-  for (let i = 0; i < 7.1 / STEP; i++) stepChair(chair, track, { ...idle, brake: true });
-  assert.equal(chair.inverted, 0);
-  assert.equal(readControls(keys, chair, false).turn, 1);
+  assert.deepEqual(readControls(keys, chair, false), { push: 1, turn: 1, brake: false, jump: false });
   for (let i = 0; i < 20; i++) eatMushroom(chair);
   assert.ok(chair.size > 8); // crește fără limită
 });
 
-test('ciuperca albă te aduce la mărimea normală, fără să inverseze comenzile', () => {
+test('ciuperca albă te aduce la mărimea normală', () => {
   const chair = createChair(new Track(1));
   for (let i = 0; i < 9; i++) eatMushroom(chair);
-  chair.inverted = 0;
   for (let i = 0; i < 3; i++) {
     eatMushroom(chair, 'white');
     assert.equal(chair.size, 1);
   }
-  assert.equal(chair.inverted, 0);
 });
 
 test('săritura urcă peste un metru și jumătate', () => {
@@ -480,12 +474,12 @@ test('fiecare milimetru al degetului schimbă virajul', () => {
   assert.equal(last, -1);
 });
 
-test('cu degetul accelerează singur, iar ciuperca inversează doar virajul', () => {
+test('cu degetul accelerează singur, și după o ciupercă', () => {
   const chair = createChair(new Track(1));
   const finger = { auto: true, steer: 0.4 };
   assert.deepEqual(readControls(new Set(), chair, false, finger), { push: 1, turn: 0.4, brake: false, jump: false });
   eatMushroom(chair);
-  assert.deepEqual(readControls(new Set(), chair, false, finger), { push: 1, turn: -0.4, brake: false, jump: false });
+  assert.deepEqual(readControls(new Set(), chair, false, finger), { push: 1, turn: 0.4, brake: false, jump: false });
 });
 
 test('comanda de viraj se simte pe loc și se oprește pe loc', () => {

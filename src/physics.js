@@ -18,16 +18,14 @@ export function drinkCoffee(chair) {
 
 const GROWTH = 0.36; // cât crește la fiecare ciupercă verde, fără limită
 const JUMP_SPEED = 5.7; // cam 1,6 m înălțime
-const INVERTED_SECONDS = 7;
 
-// Cea verde îl crește și îi inversează comenzile, cea albă îl aduce la mărimea normală.
+// Cea verde îl crește, cea albă îl aduce la mărimea normală.
 export function eatMushroom(chair, kind = 'green') {
   if (kind === 'white') {
     chair.size = 1;
     return;
   }
   chair.size += GROWTH;
-  chair.inverted = INVERTED_SECONDS;
 }
 
 export const GIANT = 1.9; // de la mărimea asta zdrobește cutii și nu mai încape în găuri
@@ -52,16 +50,14 @@ export function slipAngle(chair) {
   return chair.slip > 0 ? TAU * t * t * (3 - 2 * t) : 0;
 }
 
-// Transformă tastele apăsate în comenzi, ținând cont de ciuperci.
-// Cu degetul (`finger.auto`) accelerează singur și se inversează doar virajul.
+// Transformă tastele apăsate în comenzi. Cu degetul (`finger.auto`) accelerează singur.
 export function readControls(held, chair, jump, finger = null) {
-  const flip = chair.inverted > 0;
-  if (finger?.auto) return { push: 1, turn: flip ? -finger.steer : finger.steer, brake: false, jump };
-  const up = held.has(flip ? 'down' : 'up');
-  const down = held.has(flip ? 'up' : 'down');
+  if (finger?.auto) return { push: 1, turn: finger.steer, brake: false, jump };
+  const up = held.has('up');
+  const down = held.has('down');
   const turn = (held.has('left') ? 1 : 0) - (held.has('right') ? 1 : 0);
   const slow = Math.hypot(chair.vx, chair.vz) < 1.5;
-  return { push: (up ? 1 : 0) - (down && slow ? 1 : 0), turn: flip ? -turn : turn, brake: down, jump };
+  return { push: (up ? 1 : 0) - (down && slow ? 1 : 0), turn, brake: down, jump };
 }
 
 export function createChair(track) {
@@ -70,7 +66,7 @@ export function createChair(track) {
     vx: 0, vy: 0, vz: 0,
     yaw: 0, spin: 0,
     grounded: true, airTime: 0, airSpin: 0,
-    fallen: false, surface: 'parchet', time: 0, energy: 1, size: 1, inverted: 0, slip: 0, trapped: false,
+    fallen: false, surface: 'parchet', time: 0, energy: 1, size: 1, slip: 0, trapped: false,
   };
 }
 
@@ -81,7 +77,6 @@ export function stepChair(chair, track, input, dt = STEP) {
   const events = [];
   c.time += dt;
   c.energy = Math.max(0, c.energy - dt / ENERGY_SECONDS - (Math.hypot(c.vx, c.vz) * dt) / ENERGY_METRES);
-  c.inverted = Math.max(0, c.inverted - dt);
   c.slip = Math.max(0, c.slip - dt);
   const tired = tiredness(c);
 

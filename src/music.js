@@ -16,7 +16,6 @@ function readMuted() {
 
 export class Music {
   muted = readMuted();
-  dizzy = false;
   slow = false; // în norul verde muzica se lungește
   song = 0; // anotimpul curent
   #track = null;
@@ -85,8 +84,8 @@ export class Music {
       this.gain.gain.setTargetAtTime(0, now, FADE / 4);
     }
     if (this.#swapAt && now >= this.#swapAt) this.#swap();
-    // Amețit de ciuperci sau în norul verde, muzica se târăște și coboară.
-    const rate = this.slow ? 0.6 : this.dizzy ? 0.85 : 1;
+    // În norul verde muzica se târăște și coboară.
+    const rate = this.slow ? 0.6 : 1;
     if (this.element.playbackRate !== rate) this.element.playbackRate = rate;
   }
 
